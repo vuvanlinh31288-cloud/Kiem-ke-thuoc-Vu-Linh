@@ -527,7 +527,10 @@ function renderKhoTab(){
   let hiddenRows = hiddenKhoList.map(k=>`
     <div class="list-row">
       <div><div class="name">${esc(k.name)}</div></div>
-      <button class="btn-sm btn-secondary" onclick="restoreKho('${escAttr(k.id)}')">↩️ Khôi phục</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+        <button class="btn-sm btn-secondary" onclick="restoreKho('${escAttr(k.id)}')">↩️ Khôi phục</button>
+        <button class="btn-sm btn-danger" onclick="deleteKhoPermanent('${escAttr(k.id)}')">🗑️ Xoá vĩnh viễn</button>
+      </div>
     </div>`).join('');
   return `
   <div class="card">
@@ -543,7 +546,7 @@ function renderKhoTab(){
   ${hiddenKhoList.length ? `
   <div class="card">
     <h3>Kho đã ẩn (${hiddenKhoList.length})</h3>
-    <div class="desc">Các kho đã bị xoá khỏi danh sách chọn. Dữ liệu kiểm kê vẫn còn nguyên — bấm "Khôi phục" để dùng lại.</div>
+    <div class="desc">Các kho đã bị xoá khỏi danh sách chọn. Dữ liệu kiểm kê vẫn còn nguyên — bấm "Khôi phục" để dùng lại, hoặc "Xoá vĩnh viễn" để xoá hẳn kho cùng toàn bộ số liệu lý thuyết và kết quả kiểm kê của kho đó (không thể hoàn tác).</div>
     ${hiddenRows}
   </div>` : ''}
   <div class="card">
@@ -584,6 +587,23 @@ async function restoreKho(id){
   hiddenKhoList = hiddenKhoList.filter(x=>x.id!==id);
   khoList.push(k);
   toast('Đã khôi phục kho: '+k.name);
+  showTab('kho');
+}
+async function deleteKhoPermanent(id){
+  const k = hiddenKhoList.find(x=>x.id===id);
+  if(!k) return;
+  if(id===currentKho){ toast('Không xoá được kho đang làm việc'); return; }
+  if(!confirm('XOÁ VĨNH VIỄN kho "'+k.name+'"?\n\nSẽ xoá toàn bộ số liệu lý thuyết và TOÀN BỘ kết quả kiểm kê của kho này. KHÔNG THỂ HOÀN TÁC.\n\nNếu cần giữ lại báo cáo, hãy khôi phục kho và xuất Excel trước.')) return;
+  if(!confirm('Xác nhận lần 2: xoá vĩnh viễn kho "'+k.name+'" và toàn bộ kết quả kiểm kê của kho này?')) return;
+  toast('Đang xoá dữ liệu kho, vui lòng đợi...');
+  const ref = khoCol().doc(id);
+  try{
+    await deleteCollectionDocs(ref.collection('ketqua'));
+    await deleteCollectionDocs(ref.collection('lythuyet'));
+    await ref.delete();
+  }catch(e){ toast('Lỗi khi xoá: '+e.message); return; }
+  hiddenKhoList = hiddenKhoList.filter(x=>x.id!==id);
+  toast('Đã xoá vĩnh viễn kho: '+k.name);
   showTab('kho');
 }
 async function selectKho(id){
